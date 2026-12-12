@@ -14,8 +14,17 @@ NSString *PCL_gameDir(void) {
 }
 
 int PCL_startMinecraft(NSString *versionId, NSDictionary *metadata) {
-    if (versionId.length == 0 || metadata == nil) {
-        NSLog(@"[PCL] 启动参数不完整：version=%@ metadata=%@", versionId, metadata ? @"ok" : @"nil");
+    if (metadata == nil) {
+        NSLog(@"[PCL] 启动参数不完整：metadata=nil");
+        return -1;
+    }
+    // Swift 侧没给出版本目录名时，退回 JSON 里的 id
+    if (versionId.length == 0) {
+        id rawId = metadata[@"id"];
+        versionId = [rawId isKindOfClass:[NSString class]] ? rawId : nil;
+    }
+    if (versionId.length == 0) {
+        NSLog(@"[PCL] 版本号为空，metadata keys=%@", metadata.allKeys);
         return -1;
     }
 
@@ -46,6 +55,7 @@ int PCL_startMinecraft(NSString *versionId, NSDictionary *metadata) {
             NSLog(@"[PCL] 找不到可用窗口，放弃启动");
             return;
         }
+        NSLog(@"[PCL] 交给 Amethyst 内核：version=%@", versionId);
         UIKit_launchMinecraftSurfaceVC(window, metadata);
     });
     return 0;
