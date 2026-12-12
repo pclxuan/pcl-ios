@@ -36,7 +36,7 @@ jobs:
       - name: 安装构建依赖（cmake / ldid / xz / JDK8）
         run: |
           set -eux
-          brew install cmake ldid xz || brew upgrade cmake ldid xz || true
+          brew install cmake ldid xz make || brew upgrade cmake ldid xz make || true
           cmake --version
           ldid -v || true
 
@@ -58,6 +58,7 @@ jobs:
         run: |
           set -eux
           export PATH=/opt/homebrew/bin:$PATH
+          export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
           export SLIMMED=1
           gmake -j"$(sysctl -n hw.ncpu)" dsym package PLATFORM=2 BOOTJDK="$JAVA_HOME/bin"
           gmake -j"$(sysctl -n hw.ncpu)" dsym package PLATFORM=2 BOOTJDK="$JAVA_HOME/bin" TROLLSTORE_JIT_ENT=1 || true
