@@ -1,4 +1,13 @@
 import Foundation
+import Darwin
+
+/// 判断内核是否真的在包里：pcl_bridge.m 只有并入 Amethyst 构建时才会被链接，
+/// 所以能找到 PCL_startMinecraft 这个符号，就说明内核一定在。
+/// 这比依赖运行时注册的 host 可靠——注册可能发生在界面渲染之后，
+/// 甚至因静态库副本导致读到另一份 nil，界面就会一直假装「未接入」。
+private func pclCoreLinked() -> Bool {
+    return dlsym(UnsafeMutableRawPointer(bitPattern: -2), "PCL_startMinecraft") != nil
+}
 
 /// 原生内核桥：真正在 iOS 上拉起 OpenJDK 并进入游戏
 /// 由 Amethyst（PojavLauncher iOS 分支）的内核实现，见 Sources/Game/AmethystHost.swift
@@ -43,14 +52,13 @@ final class AmethystCore: GameCore {
     /// 并入 Amethyst 后由 PCLAmethystAdapter 注册真实 host；
     /// 独立构建时 runtime 目录里没有 bin/java，这里会一直是 false。
     var isAvailable: Bool {
-        JVMHostRegistry.host?.isReady == true
+        if JVMHostRegistry.host?.isReady == true { return true }
+        return pclCoreLinked()
     }
 
     var unavailableReason: String? {
-        if JVMHostRegistry.host?.isReady != true {
-            return "内核未接入：需要并入 Amethyst 工程构建（见 docs/合并Amethyst内核.md）"
-        }
-        return nil
+        if isAvailable { return nil }
+        return "内核未接入：需要并入 Amethyst 工程构建（见 docs/合并Amethyst内核.md）"
     }
 
     var javaPath: URL { Paths.runtimeDir.appendingPathComponent("bin/java") }
@@ -59,7 +67,8 @@ final class AmethystCore: GameCore {
                 settings: GlobalSettings,
                 account: MSAuth.Account?,
                 join: LANWorld?) async throws {
-        guard let host = JVMHostRegistry.host, host.isReady else { throw LaunchError.coreMissing }
+        guard isAvailable else { throw LaunchError.coreMissing }
+        let host = JVMHostRegistry.host ?? JVMHostRegistry.fallback
 
         let versionDir = Paths.versionDir(instance.versionId)
         let jsonPath = versionDir.appendingPathComponent("\(instance.versionId).json")
