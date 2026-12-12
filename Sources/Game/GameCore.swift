@@ -28,6 +28,8 @@ enum LaunchError: LocalizedError {
     case runtimeMissing
     case notInstalled
     case versionJSONMissing
+    case badVersionJSON
+    case coreLaunchFailed(Int)
 
     var errorDescription: String? {
         switch self {
@@ -35,6 +37,9 @@ enum LaunchError: LocalizedError {
         case .runtimeMissing:     return "缺少 iOS 版 Java 运行时"
         case .notInstalled:       return "该实例还没装游戏文件，先在实例页点「安装」"
         case .versionJSONMissing: return "版本 JSON 丢失，请重新安装"
+        case .badVersionJSON:     return "版本 JSON 里没有可用的版本号，请重新安装"
+        case .coreLaunchFailed(let code):
+            return "内核拒绝启动（错误码 \(code)）：版本文件可能不完整，请重新安装该实例"
         }
     }
 }
@@ -90,6 +95,7 @@ final class AmethystCore: GameCore {
             join: join
         )
         spec.metadataJSON = jsonData
+        spec.versionId = instance.versionId
         try await host.launch(spec)
     }
 }
