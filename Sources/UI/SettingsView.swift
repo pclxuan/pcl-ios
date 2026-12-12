@@ -100,13 +100,16 @@ struct SettingsView: View {
                             .font(.system(size: 12))
                         Text("原作者：龙腾猫跃（Meloong）")
                             .font(.system(size: 12, weight: .semibold))
+                        Text("二创作者 / iOS 版作者：灰色专辑")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(PCLTheme.accent)
                         Link("支持原作者 → afdian.net/a/Meloong",
                              destination: URL(string: "https://afdian.net/a/Meloong")!)
                             .font(.system(size: 12))
                         Text("本工程遵循 PCL 存储库合理使用指南，源码公开。界面主色相为蓝色。")
                             .font(.system(size: 11))
                             .foregroundColor(PCLTheme.textSub)
-                        Text("版本 0.1.0 · 仅供自签个人使用，不得上架或倒卖")
+                        Text("PCL-iOS v1.2 · 二创作者：灰色专辑 · 仅供自签个人使用，不得上架或倒卖")
                             .font(.system(size: 11))
                             .foregroundColor(PCLTheme.textSub)
                     }
