@@ -80,7 +80,7 @@ final class AppState: ObservableObject {
             let code = try await MSAuth.requestDeviceCode()
             deviceCode = code
             if let url = URL(string: code.verificationURI) {
-                UIApplication.shared.open(url)
+                UIApplication.shared.open(url, options: [:], completionHandler: nil)
             }
             let (token, refresh) = try await MSAuth.pollToken(code)
             let acc = try await MSAuth.loginMicrosoft(microsoftAccessToken: token, refreshToken: refresh)
