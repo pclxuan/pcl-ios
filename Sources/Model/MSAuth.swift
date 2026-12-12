@@ -49,8 +49,16 @@ enum MSAuth {
         req.httpBody = "client_id=\(clientId)&scope=\(scope.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!)".data(using: .utf8)
 
         let (data, response) = try await URLSession.shared.data(for: req)
+        let raw = String(decoding: data, as: UTF8.self)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-            throw AuthError.badResponse(String(decoding: data, as: UTF8.self))
+            // 把微软原样返回的 JSON 翻成人话，别直接把整段 JSON 弹给用户
+            if raw.contains("700016") || raw.contains("unauthorized_client") {
+                throw AuthError.badResponse("微软已停用本启动器内置的应用ID（AADSTS700016）。第三方启动器目前拿不到 Minecraft 正版登录授权，请改用「离线账号 / 本地账号」进入游戏。")
+            }
+            if raw.contains("7000215") || raw.contains("invalid_client") {
+                throw AuthError.badResponse("应用凭证已失效，请改用离线账号。")
+            }
+            throw AuthError.badResponse("微软拒绝了登录请求（HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)）。可改用离线账号。")
         }
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw AuthError.badResponse("设备码返回不是 JSON")
