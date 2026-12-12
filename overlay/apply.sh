@@ -87,7 +87,14 @@ block = '''
 target_sources(AngelAuraAmethyst PRIVATE PCL/pcl_bridge.m)
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-implicit-function-declaration -Wno-implicit-int")
 set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -L${CMAKE_OSX_SYSROOT}/usr/lib/swift -Wl,-rpath,/usr/lib/swift")
-target_link_libraries(AngelAuraAmethyst PUBLIC "${CMAKE_CURRENT_LIST_DIR}/build-pcl/libPCLUI.a")
+# iOS15 部署目标下 Swift 静态库会引用 __swift_FORCE_LOAD_$_swiftCompatibility56，
+# 必须把工具链里的 back-deployment 兼容库一起链接，否则链接阶段报 Undefined symbols。
+execute_process(COMMAND xcrun --find swiftc OUTPUT_VARIABLE PCL_SWIFTC OUTPUT_STRIP_TRAILING_WHITESPACE)
+get_filename_component(PCL_SWIFT_BIN "${PCL_SWIFTC}" DIRECTORY)
+get_filename_component(PCL_SWIFT_TC "${PCL_SWIFT_BIN}" DIRECTORY)
+file(GLOB PCL_SWIFT_COMPAT "${PCL_SWIFT_TC}/lib/swift/iphoneos/libswiftCompatibility*.a")
+message(STATUS "PCL swift compat libs: ${PCL_SWIFT_COMPAT}")
+target_link_libraries(AngelAuraAmethyst PUBLIC "${CMAKE_CURRENT_LIST_DIR}/build-pcl/libPCLUI.a" ${PCL_SWIFT_COMPAT})
 '''
 
 open(cmake, 'w', encoding='utf-8').write(src.rstrip() + '\n' + block)
