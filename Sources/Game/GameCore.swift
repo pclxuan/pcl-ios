@@ -8,7 +8,10 @@ protocol JVMHost: AnyObject {
 }
 
 enum JVMHostRegistry {
-    static weak var host: JVMHost?
+    // 必须强引用：AmethystGLHost 是临时创建后注册的，weak 会在注册完立刻被释放，
+    // 导致界面永远显示「内核未接入」。
+    static var host: JVMHost?
+    static let fallback = AmethystGLHost()
 }
 
 enum LaunchError: LocalizedError {
