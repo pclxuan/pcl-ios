@@ -2,6 +2,7 @@ name: Build PCL-iOS on Amethyst core (完整版 IPA)
 
 # 干的事：clone Amethyst → 把我们的 SwiftUI 界面和业务逻辑合并进去 →
 # 在 GitHub 免费的 macOS 上编译 → 产出「PCL 界面 + 能进游戏」的 ipa。
+# 你只需要把这个仓库推到 GitHub，然后在这里点 Run workflow。
 
 on:
   workflow_dispatch:
@@ -45,6 +46,16 @@ jobs:
         with:
           distribution: zulu
           java-version: '8'
+
+      - name: 选用最新 Xcode（Amethyst 需要新 SDK）
+        run: |
+          set -eux
+          ls /Applications | grep -i '^Xcode' || true
+          NEWEST=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "使用 $NEWEST"
+          sudo xcode-select -s "$NEWEST/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: 合并 PCL 界面与内核
         run: |
@@ -92,7 +103,7 @@ jobs:
           mkdir -p Natives/build-pcl
           find Natives/PCL -name '*.swift' | sort > /tmp/swifts.txt
           cat /tmp/swifts.txt
-          swiftc -sdk "$SDK" -target arm64-apple-ios15.0 -swift-version 5 -O \
+          swiftc -sdk "$SDK" -target arm64-apple-ios14.0 -swift-version 5 -O \
             -module-name PCLUI \
             -I Natives -I Natives/PCL \
             -import-objc-header Natives/PCL/PCL-Bridging-Header.h \
