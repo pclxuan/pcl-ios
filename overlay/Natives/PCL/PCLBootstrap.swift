@@ -45,7 +45,9 @@ final class AmethystGLHost: JVMHost {
             throw LaunchError.versionJSONMissing
         }
         let versionId = (obj["id"] as? String) ?? ""
-        let code = PCL_startMinecraft(versionId, obj as NSDictionary)
+        let meta = (obj as NSDictionary) as! [AnyHashable: Any]
+        let code = PCL_startMinecraft(versionId, meta)
+
         if code != 0 {
             throw LaunchError.coreMissing
         }
