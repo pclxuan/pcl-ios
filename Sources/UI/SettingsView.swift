@@ -89,7 +89,7 @@ struct SettingsView: View {
                             .font(.system(size: 11))
                             .foregroundColor(PCLTheme.textSub)
                     }
-                    Text("运行时目录：文件 App/PCL/runtime")
+                    Text("Java 运行时与游戏资源已打包在 App 内部，无需另外安装")
                         .font(.system(size: 11))
                         .foregroundColor(PCLTheme.textSub)
                 }
@@ -109,7 +109,7 @@ struct SettingsView: View {
                         Text("本工程遵循 PCL 存储库合理使用指南，源码公开。界面主色相为蓝色。")
                             .font(.system(size: 11))
                             .foregroundColor(PCLTheme.textSub)
-                        Text("PCL-iOS v1.2 · 二创作者：灰色专辑 · 仅供自签个人使用，不得上架或倒卖")
+                        Text("PCL-iOS v1.3 · 二创作者：灰色专辑 · 仅供自签个人使用，不得上架或倒卖")
                             .font(.system(size: 11))
                             .foregroundColor(PCLTheme.textSub)
                     }
