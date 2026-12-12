@@ -92,7 +92,7 @@ jobs:
           mkdir -p Natives/build-pcl
           find Natives/PCL -name '*.swift' | sort > /tmp/swifts.txt
           cat /tmp/swifts.txt
-          swiftc -sdk "$SDK" -target arm64-apple-ios14.0 -swift-version 5 -O \
+          swiftc -sdk "$SDK" -target arm64-apple-ios15.0 -swift-version 5 -O \
             -module-name PCLUI \
             -I Natives -I Natives/PCL \
             -import-objc-header Natives/PCL/PCL-Bridging-Header.h \
