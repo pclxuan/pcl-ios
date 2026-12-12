@@ -119,7 +119,8 @@ enum LaunchBuilder {
                 "TMPDIR": NSTemporaryDirectory(),
                 "PATH": runtimeDir.appendingPathComponent("bin").path
             ],
-            metadataJSON: try? JSONEncoder().encode(detail)
+            metadataJSON: try? Data(contentsOf: gameDir.appendingPathComponent("\(detail.id).json"))
+
         )
     }
 
