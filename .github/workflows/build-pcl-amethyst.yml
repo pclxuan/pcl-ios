@@ -2,7 +2,6 @@ name: Build PCL-iOS on Amethyst core (完整版 IPA)
 
 # 干的事：clone Amethyst → 把我们的 SwiftUI 界面和业务逻辑合并进去 →
 # 在 GitHub 免费的 macOS 上编译 → 产出「PCL 界面 + 能进游戏」的 ipa。
-# 你只需要把这个仓库推到 GitHub，然后在这里点 Run workflow。
 
 on:
   workflow_dispatch:
@@ -33,12 +32,13 @@ jobs:
           git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
           ls -1
 
-      - name: 安装构建依赖（cmake / ldid / xz / JDK8）
+      - name: 安装构建依赖（cmake / ldid / xz / make / JDK8）
         run: |
           set -eux
           brew install cmake ldid xz make || brew upgrade cmake ldid xz make || true
           cmake --version
           ldid -v || true
+          gmake --version | head -n 1
 
       - name: 安装 JDK 8
         uses: actions/setup-java@v4
@@ -52,6 +52,54 @@ jobs:
           bash pcl/overlay/apply.sh "$PWD/amethyst" "$PWD/pcl"
           echo "---- CMakeLists 尾部 ----"
           tail -n 40 amethyst/Natives/CMakeLists.txt
+
+      - name: 修正 CMake 配置（Swift 改走静态库）
+        run: |
+          set -eux
+          python3 - <<'PY'
+          import sys
+          p = 'amethyst/Natives/CMakeLists.txt'
+          src = open(p, encoding='utf-8').read()
+          if 'PCL_SWIFT_LINK' in src:
+              print('already patched')
+              sys.exit(0)
+          keep = []
+          for line in src.splitlines():
+              if 'enable_language(Swift)' in line:
+                  continue
+              if 'CMAKE_Swift' in line:
+                  continue
+              if line.strip().endswith('.swift'):
+                  continue
+              keep.append(line)
+          add = """
+          # ---- PCL_SWIFT_LINK ----
+          target_sources(AngelAuraAmethyst PRIVATE PCL/pcl_bridge.m)
+          set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -L${CMAKE_OSX_SYSROOT}/usr/lib/swift -Wl,-rpath,/usr/lib/swift")
+          target_link_libraries(AngelAuraAmethyst PUBLIC "${CMAKE_CURRENT_LIST_DIR}/build-pcl/libPCLUI.a")
+          """
+          open(p, 'w', encoding='utf-8').write('\n'.join(keep) + add)
+          print('ok')
+          PY
+          tail -n 8 amethyst/Natives/CMakeLists.txt
+
+      - name: 编译 Swift 界面层（swiftc 静态库）
+        working-directory: amethyst
+        run: |
+          set -eux
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "SDK=$SDK"
+          mkdir -p Natives/build-pcl
+          find Natives/PCL -name '*.swift' | sort > /tmp/swifts.txt
+          cat /tmp/swifts.txt
+          swiftc -sdk "$SDK" -target arm64-apple-ios14.0 -swift-version 5 -O \
+            -module-name PCLUI \
+            -I Natives -I Natives/PCL \
+            -import-objc-header Natives/PCL/PCL-Bridging-Header.h \
+            -emit-library -static \
+            -o Natives/build-pcl/libPCLUI.a \
+            $(cat /tmp/swifts.txt)
+          ls -lh Natives/build-pcl/libPCLUI.a
 
       - name: 编译并打包 IPA
         working-directory: amethyst
