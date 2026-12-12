@@ -12,6 +12,8 @@ struct LaunchSpec {
     var environment: [String: String]
     /// 原始版本 JSON，Amethyst 内核的 UIKit_launchMinecraftSurfaceVC 需要它
     var metadataJSON: Data? = nil
+    /// 版本目录名（versions/ 下的文件夹名），Amethyst 靠它定位游戏文件
+    var versionId: String = ""
 }
 
 /// 按 Mojang 的 version json 拼装启动参数（与 PCL 的拼装思路一致）
@@ -119,8 +121,8 @@ enum LaunchBuilder {
                 "TMPDIR": NSTemporaryDirectory(),
                 "PATH": runtimeDir.appendingPathComponent("bin").path
             ],
-            metadataJSON: try? Data(contentsOf: gameDir.appendingPathComponent("\(detail.id).json"))
-
+            metadataJSON: try? Data(contentsOf: gameDir.appendingPathComponent("\(detail.id).json")),
+            versionId: instance.versionId
         )
     }
 
