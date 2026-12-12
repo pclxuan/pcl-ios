@@ -39,51 +39,59 @@ if ! grep -q "PCL_launchInitialViewController" "$SCENE"; then
 fi
 grep -n "PCL_launchInitialViewController\|pcl_bridge.h" "$SCENE" || { echo "SceneDelegate 补丁失败"; exit 1; }
 
-# ---------- 3. 改 CMakeLists：加 Swift 支持与源文件 ----------
+# ---------- 2.5 修 Amethyst 在新 Xcode / Clang 17 下的编译问题 ----------
+echo "==> 打补丁 JavaLauncher.m（补 mach 头文件）"
+JL="$NATIVES/JavaLauncher.m"
+if [ -f "$JL" ] && ! grep -q "mach/mach.h" "$JL"; then
+  python3 - "$JL" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+s = "#include <mach/mach.h>\n#include <mach/mach_init.h>\n" + s
+open(p, 'w', encoding='utf-8').write(s)
+print('已插入 mach 头')
+PY
+fi
+grep -n "mach/mach" "$JL" | head -n 3
+
+# ---------- 3. 改 CMakeLists ----------
+# 注意：Amethyst 用 Unix Makefiles(gmake) 构建，CMake 在该生成器下不支持 Swift 语言。
+# 所以 Swift 界面层由 workflow 先用 swiftc 单独编成静态库 libPCLUI.a，
+# 这里只把它链进主程序，并保证 Swift 运行库可被链接器找到。
 echo "==> 打补丁 Natives/CMakeLists.txt"
 python3 - "$NATIVES/CMakeLists.txt" "$NATIVES" <<'PY'
-import os, sys
+import sys
 
 cmake = sys.argv[1]
 natives = sys.argv[2]
 src = open(cmake, encoding='utf-8').read()
 
-if 'PCL_SWIFT_ENABLED' in src:
+if 'PCL_SWIFT_LINK' in src:
     print('CMakeLists 已打过补丁，跳过')
     sys.exit(0)
 
-# 3.1 在 project() 之后启用 Swift
-anchor = 'project(AngelAuraAmethyst)'
-swift_setup = anchor + '''
-# ---- PCL_SWIFT_ENABLED ----
-enable_language(Swift)
-set(CMAKE_Swift_FLAGS "${CMAKE_Swift_FLAGS} -target arm64-apple-ios14.0 -sdk ${CMAKE_OSX_SYSROOT} -swift-version 5 -import-objc-header ${CMAKE_CURRENT_LIST_DIR}/PCL/PCL-Bridging-Header.h")
-set(CMAKE_Swift_LANGUAGE_VERSION 5)
+# 兜底：清掉早期版本写入的 Swift 语言配置（enable_language(Swift) 必然报错）
+keep = []
+for line in src.splitlines():
+    if 'enable_language(Swift)' in line:
+        continue
+    if 'CMAKE_Swift' in line:
+        continue
+    if line.strip().endswith('.swift'):
+        continue
+    keep.append(line)
+src = '\n'.join(keep)
+
+block = '''
+# ---- PCL_SWIFT_LINK ----
+target_sources(AngelAuraAmethyst PRIVATE PCL/pcl_bridge.m)
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-implicit-function-declaration -Wno-implicit-int")
+set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -L${CMAKE_OSX_SYSROOT}/usr/lib/swift -Wl,-rpath,/usr/lib/swift")
+target_link_libraries(AngelAuraAmethyst PUBLIC "${CMAKE_CURRENT_LIST_DIR}/build-pcl/libPCLUI.a")
 '''
-if anchor in src:
-    src = src.replace(anchor, swift_setup, 1)
-else:
-    print('找不到 project() 行'); sys.exit(1)
 
-# 3.2 收集要编译的源文件
-files = []
-pcl = os.path.join(natives, 'PCL')
-for root, _, names in os.walk(pcl):
-    for n in sorted(names):
-        if n.endswith('.swift'):
-            rel = os.path.relpath(os.path.join(root, n), natives)
-            files.append(rel)
-files.append('PCL/pcl_bridge.m')
-files.sort()
-
-block = '\n# PCL 界面源文件\ntarget_sources(AngelAuraAmethyst PRIVATE\n'
-for f in files:
-    block += '  ' + f + '\n'
-block += ')\n'
-
-src = src.rstrip() + '\n' + block
-open(cmake, 'w', encoding='utf-8').write(src)
-print('已加入 %d 个源文件' % len(files))
+open(cmake, 'w', encoding='utf-8').write(src.rstrip() + '\n' + block)
+print('CMakeLists 已改为静态库链接方式')
 PY
 
 echo "==> 完成。接下来在 Amethyst 仓库根目录执行："
