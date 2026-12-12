@@ -6,7 +6,14 @@ enum MSAuth {
 
     /// Minecraft 官方客户端 ID（公开）
     static let clientId = "00000000402b5328"
-    static let scope = "service::user.auth.xboxlive.com::MBI_SSL openid offline_access"
+    /// PCL / HMCL 这一系启动器都用微软旧的 Live Connect 端点。
+    /// 新版 microsoftonline.com/consumers 不认这个公开的旧 client id（会报 AADSTS700016），
+    /// 所以这里必须走 login.live.com，和 PCL 完全一致。
+    static let deviceCodeURL = "https://login.live.com/oauth20_connect.srf"
+    static let tokenURL      = "https://login.live.com/oauth20_token.srf"
+
+    /// Live Connect 只接受这一个 scope
+    static let scope = "service::user.auth.xboxlive.com::MBI_SSL"
 
     struct DeviceCode {
         let deviceCode: String
@@ -42,23 +49,22 @@ enum MSAuth {
     // MARK: 第一步：设备码
 
     static func requestDeviceCode() async throws -> DeviceCode {
-        let url = URL(string: "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")!
+        let url = URL(string: deviceCodeURL)!
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        req.httpBody = "client_id=\(clientId)&scope=\(scope.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!)".data(using: .utf8)
+        let body = "client_id=\(clientId)"
+            + "&scope=\(scope.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!)"
+            + "&response_type=device_code"
+        req.httpBody = body.data(using: .utf8)
 
         let (data, response) = try await URLSession.shared.data(for: req)
         let raw = String(decoding: data, as: UTF8.self)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-            // 把微软原样返回的 JSON 翻成人话，别直接把整段 JSON 弹给用户
-            if raw.contains("700016") || raw.contains("unauthorized_client") {
-                throw AuthError.badResponse("微软已停用本启动器内置的应用ID（AADSTS700016）。第三方启动器目前拿不到 Minecraft 正版登录授权，请改用「离线账号 / 本地账号」进入游戏。")
+            if raw.contains("invalid_client") {
+                throw AuthError.badResponse("微软拒绝了应用ID（invalid_client）。请改用「离线账号 / 本地账号」进入游戏。")
             }
-            if raw.contains("7000215") || raw.contains("invalid_client") {
-                throw AuthError.badResponse("应用凭证已失效，请改用离线账号。")
-            }
-            throw AuthError.badResponse("微软拒绝了登录请求（HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)）。可改用离线账号。")
+            throw AuthError.badResponse("微软拒绝了登录请求（HTTP \(http.statusCode)）。可改用离线账号。")
         }
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw AuthError.badResponse("设备码返回不是 JSON")
@@ -66,7 +72,9 @@ enum MSAuth {
         return DeviceCode(
             deviceCode: json["device_code"] as? String ?? "",
             userCode: json["user_code"] as? String ?? "",
-            verificationURI: json["verification_uri"] as? String ?? "https://microsoft.com/link",
+            verificationURI: (json["verification_uri"] as? String)
+                ?? (json["verification_url"] as? String)
+                ?? "https://microsoft.com/link",
             expiresIn: json["expires_in"] as? Int ?? 900,
             interval: json["interval"] as? Int ?? 5,
             message: json["message"] as? String ?? ""
@@ -76,7 +84,7 @@ enum MSAuth {
     // MARK: 第二步：轮询令牌
 
     static func pollToken(_ code: DeviceCode) async throws -> (access: String, refresh: String?) {
-        let url = URL(string: "https://login.microsoftonline.com/consumers/oauth2/v2.0/token")!
+        let url = URL(string: tokenURL)!
         let deadline = Date().addingTimeInterval(TimeInterval(code.expiresIn))
         let interval = max(code.interval, 5)
 
