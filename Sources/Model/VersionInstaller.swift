@@ -150,7 +150,8 @@ final class VersionInstaller {
             let prefix = String(obj.hash.prefix(2))
             let dest = objectsDir.appendingPathComponent(prefix)
                 .appendingPathComponent(obj.hash)
-            items.append(.init(url: resourcesBase.appendingPathComponent("\(prefix)/\(obj.hash)"),
+            items.append(.init(url: Self.resourcesBase.appendingPathComponent("\(prefix)/\(obj.hash)"),
+
                                dest: dest,
                                sha1: obj.hash))
         }
