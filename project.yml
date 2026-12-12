@@ -1,0 +1,62 @@
+name: PCLiOS
+options:
+  bundleIdPrefix: com.hxovo
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_IDENTITY: ""
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGNING_ALLOWED: "NO"
+    ENABLE_BITCODE: "NO"
+    ONLY_ACTIVE_ARCH: "NO"
+    ARCHS: "arm64"
+
+targets:
+  PCLiOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+        excludes:
+          - "Info.plist"
+          - "PCLiOS.entitlements"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hxovo.pclios
+        PRODUCT_NAME: PCL
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: "2"
+        SWIFT_OBJC_BRIDGING_HEADER: ""
+        INFOPLIST_FILE: Sources/Info.plist
+        # 自签时必须带 get-task-allow，否则 StikDebug 无法附着开 JIT
+        CODE_SIGN_ENTITLEMENTS: Sources/PCLiOS.entitlements
+        SWIFT_EMIT_LOC_STRINGS: "NO"
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: PCL
+        CFBundleShortVersionString: "0.2.0"
+        UIRequiresFullScreen: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: 用于发现同一局域网内由电脑版 PCL 启动的 Minecraft 世界，并与其联机。
+        NSBonjourServices:
+          - _minecraft._tcp
+          - _minecraft._udp
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        ITSAppUsesNonExemptEncryption: false
+
+    # 接了 Amethyst 内核后取消下面的注释（把 xcframework 放到 Vendor/ 下）
+    # dependencies:
+    #   - framework: Vendor/AmethystCore.xcframework
+    #     embed: true
+    #     codeSign: false
