@@ -19,7 +19,7 @@ private func installPCLUI(_ window: UIWindow) {
     }
 
     // 用 Amethyst 既有的启动链做内核
-    JVMHostRegistry.host = AmethystGLHost()
+    JVMHostRegistry.host = JVMHostRegistry.fallback
 
     let app = AppState.shared
     let root = RootView()
@@ -47,7 +47,6 @@ final class AmethystGLHost: JVMHost {
         let versionId = (obj["id"] as? String) ?? ""
         let meta = (obj as NSDictionary) as! [AnyHashable: Any]
         let code = PCL_startMinecraft(versionId, meta)
-
         if code != 0 {
             throw LaunchError.coreMissing
         }
