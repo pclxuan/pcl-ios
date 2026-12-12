@@ -44,11 +44,16 @@ final class AmethystGLHost: JVMHost {
               let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw LaunchError.versionJSONMissing
         }
-        let versionId = (obj["id"] as? String) ?? ""
+        // 优先用版本目录名（Amethyst 就是按 versions/<名字> 找文件的），
+        // JSON 里的 id 可能是 fabric-loader-xxx 之类，跟目录名对不上
+        var versionId = spec.versionId
+        if versionId.isEmpty { versionId = (obj["id"] as? String) ?? "" }
+        guard !versionId.isEmpty else { throw LaunchError.badVersionJSON }
         let meta = (obj as NSDictionary) as! [AnyHashable: Any]
         let code = PCL_startMinecraft(versionId, meta)
         if code != 0 {
-            throw LaunchError.coreMissing
+            NSLog("[PCL] PCL_startMinecraft 返回 %d (versionId=%@)", code, versionId)
+            throw LaunchError.coreLaunchFailed(Int(code))
         }
     }
 }
